@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Rapor Kelas 7F — SMP Negeri 2 Pagaden</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeUp .35s ease both; }
+
+    @media print {
+      @page { size: A4; margin: 10mm; }
+      body { background: #fff !important; }
+      .no-print { display: none !important; }
+      #loginView { display: none !important; }
+      #dashboardView { display: block !important; }
+      .print-compact { font-size: 10px !important; }
+      .break-inside-avoid { break-inside: avoid; }
+      .shadow, .shadow-md, .shadow-lg, .shadow-xl { box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+  <!-- ================= LOGIN ================= -->
+  <section id="loginView" class="min-h-screen flex items-center justify-center px-4 py-10">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden animate-fade">
+      <div class="bg-blue-950 text-white px-6 py-5">
+        <p class="text-xs tracking-widest uppercase text-blue-200">SMP Negeri 2 Pagaden</p>
+        <h1 class="text-xl font-bold mt-1">Portal Cek Rapor 7F</h1>
+        <p class="text-sm text-blue-100 mt-1">Tahun Pelajaran 2026/2027 — Ganjil</p>
+      </div>
+
+      <form id="loginForm" class="p-6 space-y-4">
+        <div>
+          <label for="nisnInput" class="block text-sm font-semibold text-slate-700 mb-1">
+            Masukkan NISN Siswa
+          </label>
+          <input
+            id="nisnInput"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="Contoh: 0134904684"
+            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg tracking-wide focus:outline-none focus:ring-2 focus:ring-blue-900 focus:border-blue-900"
+          />
+          <p class="text-xs text-slate-500 mt-2">
+            NISN dibaca sebagai teks. Pastikan angka <b>0</b> di depan ikut ditulis.
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-xl bg-blue-950 hover:bg-blue-900 text-white font-bold py-3 transition"
+        >
+          Cek Nilai & Peringkat
+        </button>
+
+        <p id="loginError" class="hidden text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" aria-live="polite"></p>
+      </form>
+
+      <div class="px-6 pb-6 text-xs text-slate-500">
+        Data bersumber dari leger peringkat kelas 7F. Jika NISN tidak ditemukan, hubungi wali kelas.
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section id="dashboardView" class="hidden">
+    <header class="bg-blue-950 text-white no-print">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-blue-200">SMP Negeri 2 Pagaden</p>
+          <h1 class="text-lg sm:text-xl font-bold">Rapor & Peringkat Kelas 7F</h1>
+          <p class="text-xs text-blue-100">Tahun Pelajaran 2026/2027 Ganjil</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="window.print()" class="rounded-lg bg-emerald-500 hover:bg-emerald-600 px-4 py-2 text-sm font-semibold">
+            Cetak / Simpan PDF
+          </button>
+          <button onclick="logout()" class="rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 px-4 py-2 text-sm font-semibold">
+            Keluar / Cek NISN Lain
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-6 space-y-6 print-compact">
+      <!-- Identitas -->
+      <div id="studentInfo" class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid"></div>
+
+      <!-- Kartu ringkasan -->
+      <div id="summaryCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Tabel Mapel -->
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+          <h2 class="font-bold text-blue-950 text-lg mb-3">Nilai Mata Pelajaran</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700">
+                  <th class="text-left px-3 py-2 rounded-l-lg">Mata Pelajaran</th>
+                  <th class="text-right px-3 py-2 rounded-r-lg">Nilai</th>
+                </tr>
+              </thead>
+              <tbody id="mapelTable" class="divide-y divide-slate-100"></tbody>
+              <tfoot id="mapelFooter"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Kehadiran & Ekskul -->
+        <div class="space-y-6">
+          <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+            <h2 class="font-bold text-blue-950 text-lg mb-3">Kehadiran</h2>
+            <div id="attendanceBox"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+            <h2 class="font-bold text-blue-950 text-lg mb-3">Ekstrakurikuler</h2>
+            <div id="ekskulBox"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Penjelasan perhitungan -->
+      <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+        <h2 class="font-bold text-blue-950 text-lg mb-3">Penjelasan Perhitungan Skor Akhir</h2>
+        <div id="explanationBox" class="space-y-3 text-sm"></div>
+      </div>
+
+      <footer class="text-center text-xs text-slate-500 pb-6">
+        Portal statis — data rapor kelas 7F SMP Negeri 2 Pagaden. Gunakan tombol Cetak / Simpan PDF untuk arsip orang tua.
+      </footer>
+    </main>
+  </section>
+
+  <script>
+    // =========================================================
+    // DATA SISWA KELAS 7F
+    // Sumber: leger peringkat kelas 7F, TP 2026/2027 Ganjil
+    // =========================================================
+    const DATA = [
+      {
+        rankAkhir: 1, rankAkad: 1, nama: "NAYLA QUEEN HERIANA", nisn: "3141293416", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 90, mtk: 82, ipa: 81, ips: 80, ing: 83, pjok: 85, prakarya: 84, informatika: 85, mlbd: 84 },
+        jml: 917, rata: 83.36, sakit: 0, izin: 0, alpa: 0, skorHadir: 100,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "Seni", predikat: "SB" }],
+        skorEkskul: 95, skorAkhir: 84.78
+      },
+      {
+        rankAkhir: 2, rankAkad: 2, nama: "IBNU KHOIR", nisn: "0143848818", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 82, bi: 90, mtk: 81, ipa: 85, ips: 80, ing: 83, pjok: 84, prakarya: 84, informatika: 84, mlbd: 83 },
+        jml: 916, rata: 83.27, sakit: 0, izin: 3, alpa: 0, skorHadir: 94,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "English Club", predikat: "B" }, { nama: "PMR", predikat: "SB" }],
+        skorEkskul: 95, skorAkhir: 84.40
+      },
+      {
+        rankAkhir: 3, rankAkad: 4, nama: "ASYIFA PUTRIANI AZ-ZAHRA", nisn: "0143765335", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 90, mtk: 80, ipa: 79, ips: 80, ing: 85, pjok: 82, prakarya: 85, informatika: 83, mlbd: 85 },
+        jml: 910, rata: 82.73, sakit: 0, izin: 0, alpa: 0, skorHadir: 100,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 83.70
+      },
+      {
+        rankAkhir: 4, rankAkad: 4, nama: "IMA NUR SHABIRA", nisn: "3138854306", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 90, mtk: 81, ipa: 79, ips: 80, ing: 83, pjok: 82, prakarya: 85, informatika: 84, mlbd: 85 },
+        jml: 910, rata: 82.73, sakit: 2, izin: 0, alpa: 0, skorHadir: 98,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "PMR", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 83.60
+      },
+      {
+        rankAkhir: 5, rankAkad: 7, nama: "AINA FERNANDA", nisn: "0134904684", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 80, bi: 85, mtk: 80, ipa: 80, ips: 80, ing: 82, pjok: 83, prakarya: 84, informatika: 83, mlbd: 85 },
+        jml: 905, rata: 82.27, sakit: 0, izin: 3, alpa: 0, skorHadir: 94,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "English Club", predikat: "B" }, { nama: "Seni", predikat: "SB" }],
+        skorEkskul: 95, skorAkhir: 83.50
+      },
+      {
+        rankAkhir: 6, rankAkad: 6, nama: "SAZKIA RESTU AULIA", nisn: "0133348965", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 90, mtk: 79, ipa: 78, ips: 80, ing: 83, pjok: 82, prakarya: 85, informatika: 83, mlbd: 85 },
+        jml: 906, rata: 82.36, sakit: 1, izin: 1, alpa: 0, skorHadir: 97,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 83.23
+      },
+      {
+        rankAkhir: 7, rankAkad: 19, nama: "NAJWA AQILAH EL HAZIMA", nisn: "0132663092", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 75, bi: 85, mtk: 80, ipa: 80, ips: 80, ing: 83, pjok: 83, prakarya: 83, informatika: 83, mlbd: 83 },
+        jml: 898, rata: 81.64, sakit: 0, izin: 0, alpa: 0, skorHadir: 100,
+        ekskul: [{ nama: "Pramuka", predikat: "SB" }],
+        skorEkskul: 95, skorAkhir: 83.22
+      },
+      {
+        rankAkhir: 8, rankAkad: 11, nama: "AFRIANI NINDITA SARI", nisn: "3149259491", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 90, mtk: 80, ipa: 81, ips: 80, ing: 83, pjok: 80, prakarya: 83, informatika: 82, mlbd: 83 },
+        jml: 903, rata: 82.09, sakit: 0, izin: 0, alpa: 0, skorHadir: 100,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "PMR", predikat: "C" }],
+        skorEkskul: 85, skorAkhir: 83.13
+      },
+      {
+        rankAkhir: 9, rankAkad: 9, nama: "DIAN HIDAYAT", nisn: "0136372878", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 78, bi: 90, mtk: 80, ipa: 78, ips: 80, ing: 83, pjok: 83, prakarya: 84, informatika: 84, mlbd: 84 },
+        jml: 904, rata: 82.18, sakit: 0, izin: 1, alpa: 0, skorHadir: 98,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 83.11
+      },
+      {
+        rankAkhir: 10, rankAkad: 3, nama: "RAKHA RADINKA ALVARO", nisn: "3131280397", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 85, bi: 90, mtk: 81, ipa: 80, ips: 80, ing: 82, pjok: 82, prakarya: 84, informatika: 84, mlbd: 84 },
+        jml: 912, rata: 82.91, sakit: 4, izin: 6, alpa: 0, skorHadir: 84,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 83.07
+      },
+      {
+        rankAkhir: 11, rankAkad: 7, nama: "AZWA KHAERUNNISA", nisn: "0148791915", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 80, bi: 90, mtk: 81, ipa: 78, ips: 80, ing: 82, pjok: 83, prakarya: 83, informatika: 82, mlbd: 83 },
+        jml: 905, rata: 82.27, sakit: 5, izin: 0, alpa: 0, skorHadir: 95,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "PMR", predikat: "C" }],
+        skorEkskul: 85, skorAkhir: 83.05
+      },
+      {
+        rankAkhir: 12, rankAkad: 9, nama: "NAYLA NUR JANAH", nisn: "0138314690", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 90, mtk: 79, ipa: 77, ips: 80, ing: 85, pjok: 82, prakarya: 83, informatika: 84, mlbd: 83 },
+        jml: 904, rata: 82.18, sakit: 1, izin: 2, alpa: 0, skorHadir: 95,
+        ekskul: [{ nama: "Padus", predikat: "C" }, { nama: "Pramuka", predikat: "B" }, { nama: "English Club", predikat: "B" }, { nama: "PMR", predikat: "C" }],
+        skorEkskul: 85, skorAkhir: 82.96
+      },
+      {
+        rankAkhir: 13, rankAkad: 13, nama: "APRILIA SALSABILA", nisn: "3140729455", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 80, bi: 85, mtk: 81, ipa: 77, ips: 80, ing: 85, pjok: 82, prakarya: 83, informatika: 82, mlbd: 83 },
+        jml: 901, rata: 81.91, sakit: 3, izin: 0, alpa: 0, skorHadir: 97,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.82
+      },
+      {
+        rankAkhir: 14, rankAkad: 16, nama: "QALILAH MEIDINA ATHARI", nisn: "0135640625", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 90, mtk: 79, ipa: 80, ips: 80, ing: 83, pjok: 80, prakarya: 83, informatika: 80, mlbd: 83 },
+        jml: 899, rata: 81.73, sakit: 0, izin: 0, alpa: 0, skorHadir: 100,
+        ekskul: [{ nama: "Padus", predikat: "C" }, { nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.80
+      },
+      {
+        rankAkhir: 15, rankAkad: 15, nama: "AMIRAH SYAKILA AZAHRA", nisn: "0132587990", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 75, bi: 85, mtk: 80, ipa: 81, ips: 80, ing: 86, pjok: 82, prakarya: 83, informatika: 82, mlbd: 83 },
+        jml: 900, rata: 81.82, sakit: 0, izin: 1, alpa: 0, skorHadir: 98,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.79
+      },
+      {
+        rankAkhir: 16, rankAkad: 16, nama: "RINA OKTAVIANI", nisn: "3132129243", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 85, mtk: 79, ipa: 80, ips: 80, ing: 83, pjok: 82, prakarya: 84, informatika: 81, mlbd: 84 },
+        jml: 899, rata: 81.73, sakit: 0, izin: 1, alpa: 0, skorHadir: 98,
+        ekskul: [{ nama: "Padus", predikat: "C" }, { nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.70
+      },
+      {
+        rankAkhir: 17, rankAkad: 12, nama: "AGHNA TOBERTA RESANO", nisn: "3133341777", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 85, mtk: 80, ipa: 78, ips: 80, ing: 83, pjok: 83, prakarya: 84, informatika: 84, mlbd: 84 },
+        jml: 902, rata: 82.00, sakit: 5, izin: 2, alpa: 0, skorHadir: 91,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "English Club", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.60
+      },
+      {
+        rankAkhir: 18, rankAkad: 13, nama: "SUCI KOMALASARI", nisn: "0138606947", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 78, bi: 85, mtk: 80, ipa: 80, ips: 80, ing: 82, pjok: 83, prakarya: 83, informatika: 84, mlbd: 83 },
+        jml: 901, rata: 81.91, sakit: 3, izin: 3, alpa: 0, skorHadir: 91,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.52
+      },
+      {
+        rankAkhir: 19, rankAkad: 21, nama: "ARIF RACHMAT HIDAYAT", nisn: "0135123267", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 75, bi: 90, mtk: 81, ipa: 80, ips: 80, ing: 81, pjok: 83, prakarya: 83, informatika: 80, mlbd: 82 },
+        jml: 895, rata: 81.36, sakit: 0, izin: 0, alpa: 0, skorHadir: 100,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.48
+      },
+      {
+        rankAkhir: 20, rankAkad: 16, nama: "PRABU RAFFI NUGRAHA", nisn: "3143885067", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 78, bi: 85, mtk: 81, ipa: 80, ips: 82, ing: 80, pjok: 80, prakarya: 84, informatika: 85, mlbd: 84 },
+        jml: 899, rata: 81.73, sakit: 0, izin: 4, alpa: 0, skorHadir: 92,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.40
+      },
+      {
+        rankAkhir: 21, rankAkad: 22, nama: "RIAN", nisn: "3133133853", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 78, bi: 85, mtk: 80, ipa: 81, ips: 80, ing: 80, pjok: 86, prakarya: 82, informatika: 80, mlbd: 82 },
+        jml: 894, rata: 81.27, sakit: 1, izin: 2, alpa: 0, skorHadir: 95,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 82.15
+      },
+      {
+        rankAkhir: 22, rankAkad: 20, nama: "SINTAWATI KOMALA DEWI", nisn: "0145943204", nis: "-", kelas: "7F",
+        mapel: { agama: 85, pp: 78, bi: 85, mtk: 79, ipa: 79, ips: 80, ing: 83, pjok: 82, prakarya: 83, informatika: 80, mlbd: 83 },
+        jml: 897, rata: 81.55, sakit: 3, izin: 6, alpa: 0, skorHadir: 85,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 81.89
+      },
+      {
+        rankAkhir: 23, rankAkad: 23, nama: "RAJA DWI SALSABILA", nisn: "3148245500", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 75, bi: 80, mtk: 81, ipa: 80, ips: 80, ing: 82, pjok: 82, prakarya: 82, informatika: 82, mlbd: 82 },
+        jml: 889, rata: 80.82, sakit: 0, izin: 1, alpa: 0, skorHadir: 98,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 81.89
+      },
+      {
+        rankAkhir: 24, rankAkad: 24, nama: "FELIA FAZILA NASUHA", nisn: "0131642373", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 75, bi: 75, mtk: 80, ipa: 78, ips: 80, ing: 83, pjok: 84, prakarya: 83, informatika: 84, mlbd: 83 },
+        jml: 888, rata: 80.73, sakit: 3, izin: 3, alpa: 0, skorHadir: 91,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }, { nama: "PMR", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 81.45
+      },
+      {
+        rankAkhir: 25, rankAkad: 26, nama: "DERI YANSYAH", nisn: "0124630239", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 82, bi: 75, mtk: 80, ipa: 80, ips: 80, ing: 82, pjok: 82, prakarya: 82, informatika: 82, mlbd: 81 },
+        jml: 886, rata: 80.55, sakit: 2, izin: 0, alpa: 1, skorHadir: 93,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 81.39
+      },
+      {
+        rankAkhir: 26, rankAkad: 28, nama: "RIZKI ADITIA SAPUTRA", nisn: "3133633755", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 75, bi: 85, mtk: 81, ipa: 78, ips: 80, ing: 80, pjok: 82, prakarya: 82, informatika: 79, mlbd: 82 },
+        jml: 884, rata: 80.36, sakit: 2, izin: 1, alpa: 0, skorHadir: 96,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 81.38
+      },
+      {
+        rankAkhir: 27, rankAkad: 25, nama: "DEVANIA OKTAVIANY", nisn: "3135203359", nis: "-", kelas: "7F",
+        mapel: { agama: 83, pp: 75, bi: 80, mtk: 80, ipa: 77, ips: 80, ing: 85, pjok: 83, prakarya: 82, informatika: 80, mlbd: 82 },
+        jml: 887, rata: 80.64, sakit: 9, izin: 2, alpa: 0, skorHadir: 87,
+        ekskul: [{ nama: "Padus", predikat: "C" }, { nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 81.17
+      },
+      {
+        rankAkhir: 28, rankAkad: 27, nama: "MUHAMMAD ALFIANSYAH", nisn: "0146248420", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 75, bi: 85, mtk: 80, ipa: 77, ips: 80, ing: 80, pjok: 82, prakarya: 82, informatika: 83, mlbd: 81 },
+        jml: 885, rata: 80.45, sakit: 1, izin: 7, alpa: 0, skorHadir: 85,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 80.91
+      },
+      {
+        rankAkhir: 29, rankAkad: 30, nama: "IBNU RAY SUSANTO", nisn: "0138600102", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 78, bi: 75, mtk: 79, ipa: 80, ips: 80, ing: 80, pjok: 82, prakarya: 83, informatika: 82, mlbd: 83 },
+        jml: 882, rata: 80.18, sakit: 3, izin: 2, alpa: 1, skorHadir: 88,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 80.81
+      },
+      {
+        rankAkhir: 30, rankAkad: 32, nama: "JUNIOR PUTRA PRATAMA", nisn: "0135658720", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 78, bi: 75, mtk: 81, ipa: 78, ips: 80, ing: 80, pjok: 82, prakarya: 82, informatika: 80, mlbd: 82 },
+        jml: 878, rata: 79.82, sakit: 2, izin: 2, alpa: 0, skorHadir: 94,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 80.79
+      },
+      {
+        rankAkhir: 31, rankAkad: 29, nama: "MUHAMAD IDRIS SURYADI", nisn: "3135564818", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 75, bi: 80, mtk: 80, ipa: 78, ips: 80, ing: 81, pjok: 85, prakarya: 82, informatika: 79, mlbd: 83 },
+        jml: 883, rata: 80.27, sakit: 0, izin: 0, alpa: 3, skorHadir: 85,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 80.75
+      },
+      {
+        rankAkhir: 32, rankAkad: 33, nama: "FERI PERDIAN", nisn: "3139391981", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 78, bi: 75, mtk: 81, ipa: 77, ips: 80, ing: 80, pjok: 82, prakarya: 82, informatika: 80, mlbd: 82 },
+        jml: 877, rata: 79.73, sakit: 2, izin: 0, alpa: 1, skorHadir: 93,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 80.65
+      },
+      {
+        rankAkhir: 33, rankAkad: 31, nama: "DITO IRYANTO", nisn: "0131600244", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 78, bi: 75, mtk: 80, ipa: 78, ips: 80, ing: 80, pjok: 82, prakarya: 82, informatika: 82, mlbd: 82 },
+        jml: 879, rata: 79.91, sakit: 2, izin: 3, alpa: 1, skorHadir: 87,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 80.52
+      },
+      {
+        rankAkhir: 34, rankAkad: 34, nama: "RIZAL NUR HIDAYAT", nisn: "3142668262", nis: "-", kelas: "7F",
+        mapel: { agama: 80, pp: 75, bi: 80, mtk: 79, ipa: 77, ips: 80, ing: 80, pjok: 82, prakarya: 81, informatika: 79, mlbd: 81 },
+        jml: 874, rata: 79.45, sakit: 2, izin: 2, alpa: 0, skorHadir: 94,
+        ekskul: [{ nama: "Pramuka", predikat: "B" }],
+        skorEkskul: 85, skorAkhir: 80.46
+      }
+    ];
+
+    // Rumus penalti. Di PDF: Sakit x1, Izin x2, Alpa x5.
+    // Jika ingin Sakit tidak dihitung, ubah PENALTI_SAKIT menjadi 0 dan hitung ulang skorHadir.
+    const PENALTI_SAKIT = 1;
+    const PENALTI_IZIN = 2;
+    const PENALTI_ALPA = 5;
+
+    const MAPEL = [
+      { key: "agama", label: "PAIDBP (Agama)" },
+      { key: "pp", label: "PP (Pancasila)" },
+      { key: "bi", label: "BI (B. Indonesia)" },
+      { key: "mtk", label: "MTK (Matematika)" },
+      { key: "ipa", label: "IPA" },
+      { key: "ips", label: "IPS" },
+      { key: "ing", label: "B. Inggris" },
+      { key: "pjok", label: "PJOK" },
+      { key: "prakarya", label: "Prakarya" },
+      { key: "informatika", label: "Informatika" },
+      { key: "mlbd", label: "MLBD (B. Daerah)" }
+    ];
+
+    const fmt2 = (n) => Number(n).toFixed(2);
+
+    function findStudent(nisn) {
+      return DATA.find((s) => s.nisn === nisn);
+    }
+
+    function logout() {
+      document.getElementById("dashboardView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("nisnInput").value = "";
+      document.getElementById("loginError").classList.add("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderDashboard(s) {
+      // Identitas
+      document.getElementById("studentInfo").innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p class="text-xs uppercase tracking-widest text-slate-500">Identitas Siswa</p>
+            <h2 class="text-2xl font-bold text-blue-950 mt-1">${s.nama}</h2>
+            <p class="text-sm text-slate-600 mt-1">Kelas ${s.kelas} — SMP Negeri 2 Pagaden</p>
+          </div>
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <p class="text-xs text-slate-500">NISN</p>
+              <p class="font-bold tracking-wide">${s.nisn}</p>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+              <p class="text-xs text-slate-500">NIS</p>
+              <p class="font-bold">${s.nis || "-"}</p>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Delta peringkat
+      const delta = s.rankAkad - s.rankAkhir;
+      const deltaText = delta > 0 ? `Naik ${delta}` : delta < 0 ? `Turun ${Math.abs(delta)}` : "Tetap";
+      const deltaClass = delta > 0
+        ? "bg-emerald-100 text-emerald-700"
+        : delta < 0
+          ? "bg-rose-100 text-rose-700"
+          : "bg-slate-100 text-slate-700";
+
+      // Kartu ringkasan
+      document.getElementById("summaryCards").innerHTML = `
+        <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+          <p class="text-xs uppercase tracking-widest text-slate-500">Skor Akhir</p>
+          <p class="text-3xl font-extrabold text-blue-950 mt-2">${fmt2(s.skorAkhir)}</p>
+          <p class="text-xs text-slate-500 mt-1">90% Akademik + 5% Kehadiran + 5% Ekskul</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+          <p class="text-xs uppercase tracking-widest text-slate-500">Peringkat Akhir</p>
+          <p class="text-3xl font-extrabold text-emerald-600 mt-2">${s.rankAkhir}</p>
+          <p class="text-xs text-slate-500 mt-1">dari ${DATA.length} siswa</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+          <p class="text-xs uppercase tracking-widest text-slate-500">Peringkat Murni Akademik</p>
+          <p class="text-3xl font-extrabold text-slate-800 mt-2">${s.rankAkad}</p>
+          <span class="inline-block mt-2 text-xs font-semibold px-2 py-1 rounded-full ${deltaClass}">${deltaText}</span>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 break-inside-avoid">
+          <p class="text-xs uppercase tracking-widest text-slate-500">Rata-rata Akademik</p>
+          <p class="text-3xl font-extrabold text-blue-950 mt-2">${fmt2(s.rata)}</p>
+          <p class="text-xs text-slate-500 mt-1">Total nilai ${s.jml}</p>
+        </div>
+      `;
+
+      // Tabel mapel
+      const mapelRows = MAPEL.map((m) => `
+        <tr>
+          <td class="px-3 py-2 text-slate-700">${m.label}</td>
+          <td class="px-3 py-2 text-right font-semibold text-slate-900">${s.mapel[m.key]}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("mapelTable").innerHTML = mapelRows;
+      document.getElementById("mapelFooter").innerHTML = `
+        <tr class="bg-blue-50 font-bold text-blue-950">
+          <td class="px-3 py-2 rounded-l-lg">Total Nilai</td>
+          <td class="px-3 py-2 text-right">${s.jml}</td>
+        </tr>
+        <tr class="bg-blue-50 font-bold text-blue-950">
+          <td class="px-3 py-2 rounded-l-lg">Rata-rata</td>
+          <td class="px-3 py-2 text-right">${fmt2(s.rata)}</td>
+        </tr>
+      `;
+
+      // Kehadiran
+      document.getElementById("attendanceBox").innerHTML = `
+        <div class="grid grid-cols-3 gap-2 text-center mb-3">
+          <div class="bg-rose-50 border border-rose-100 rounded-xl py-2">
+            <p class="text-xs text-rose-600">Sakit</p>
+            <p class="text-xl font-bold text-rose-700">${s.sakit}</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-100 rounded-xl py-2">
+            <p class="text-xs text-amber-600">Izin</p>
+            <p class="text-xl font-bold text-amber-700">${s.izin}</p>
+          </div>
+          <div class="bg-slate-100 border border-slate-200 rounded-xl py-2">
+            <p class="text-xs text-slate-600">Alpa</p>
+            <p class="text-xl font-bold text-slate-800">${s.alpa}</p>
+          </div>
+        </div>
+        <p class="text-sm text-slate-700">
+          <b>Skor Kehadiran:</b> <span class="text-emerald-700 font-bold">${s.skorHadir}</span>
+        </p>
+        <p class="text-xs text-slate-500 mt-2">
+          Penalti: Sakit ${s.sakit}×${PENALTI_SAKIT} = ${s.sakit * PENALTI_SAKIT},
+          Izin ${s.izin}×${PENALTI_IZIN} = ${s.izin * PENALTI_IZIN},
+          Alpa ${s.alpa}×${PENALTI_ALPA} = ${s.alpa * PENALTI_ALPA}.
+          Skor = 100 − total penalti = ${s.skorHadir}.
+        </p>
+      `;
+
+      // Ekskul
+      const ekskulHtml = s.ekskul.length
+        ? s.ekskul.map((e) => `
+            <span class="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-100 px-3 py-1 text-sm text-blue-900">
+              ${e.nama} <b>${e.predikat}</b>
+            </span>
+          `).join("")
+        : `<span class="text-sm text-slate-500">Tidak mengikuti ekstrakurikuler</span>`;
+
+      document.getElementById("ekskulBox").innerHTML = `
+        <div class="flex flex-wrap gap-2">${ekskulHtml}</div>
+        <p class="text-sm text-slate-700 mt-3">
+          <b>Skor Ekskul:</b> <span class="text-emerald-700 font-bold">${s.skorEkskul}</span>
+        </p>
+        <p class="text-xs text-slate-500 mt-1">Predikat tertinggi: SB=95, B=85, C=75, tidak ikut=0.</p>
+      `;
+
+      // Penjelasan
+      const akademik = s.rata * 0.9;
+      const kehadiran = s.skorHadir * 0.05;
+      const ekskul = s.skorEkskul * 0.05;
+      const totalHitung = akademik + kehadiran + ekskul;
+
+      document.getElementById("explanationBox").innerHTML = `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <p class="font-semibold text-blue-950">Rumus Skor Akhir</p>
+          <p class="text-slate-700 mt-1">
+            <b>Skor Akhir = (Rata² Mapel × 90%) + (Skor Kehadiran × 5%) + (Skor Ekskul × 5%)</b>
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="bg-blue-50 border border-blue-100 rounded-xl p-4">
+            <p class="text-xs uppercase tracking-widest text-blue-700">Akademik 90%</p>
+            <p class="text-sm text-slate-700 mt-1">${fmt2(s.rata)} × 90%</p>
+            <p class="text-xl font-bold text-blue-950 mt-1">${fmt2(akademik)}</p>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-4">
+            <p class="text-xs uppercase tracking-widest text-emerald-700">Kehadiran 5%</p>
+            <p class="text-sm text-slate-700 mt-1">${s.skorHadir} × 5%</p>
+            <p class="text-xl font-bold text-emerald-700 mt-1">${fmt2(kehadiran)}</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-100 rounded-xl p-4">
+            <p class="text-xs uppercase tracking-widest text-amber-700">Ekskul 5%</p>
+            <p class="text-sm text-slate-700 mt-1">${s.skorEkskul} × 5%</p>
+            <p class="text-xl font-bold text-amber-700 mt-1">${fmt2(ekskul)}</p>
+          </div>
+        </div>
+
+        <div class="bg-blue-950 text-white rounded-xl p-4">
+          <p class="text-sm text-blue-100">Total kontribusi</p>
+          <p class="text-3xl font-extrabold">${fmt2(totalHitung)}</p>
+          <p class="text-xs text-blue-100 mt-1">
+            Skor akhir pada dokumen: <b>${fmt2(s.skorAkhir)}</b>. Selisih pembulatan dapat terjadi.
+          </p>
+        </div>
+
+        <p class="text-xs text-slate-500">
+          Catatan: dokumen PDF memakai penalti <b>Sakit × ${PENALTI_SAKIT}</b>, Izin × ${PENALTI_IZIN}, Alpa × ${PENALTI_ALPA}.
+          Jika sekolah menetapkan Sakit tidak dihitung, ubah konstanta <code>PENALTI_SAKIT</code> menjadi 0 dan hitung ulang skor kehadiran.
+        </p>
+      `;
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      const input = document.getElementById("nisnInput");
+      const error = document.getElementById("loginError");
+      const nisn = input.value.trim();
+
+      error.classList.add("hidden");
+      error.textContent = "";
+
+      if (!nisn) {
+        error.textContent = "NISN wajib diisi. Silakan masukkan NISN siswa.";
+        error.classList.remove("hidden");
+        input.focus();
+        return;
+      }
+
+      const student = findStudent(nisn);
+
+      if (!student) {
+        error.textContent = "NISN tidak ditemukan di data Kelas 7F. Periksa kembali penulisan NISN, termasuk angka 0 di depan.";
+        error.classList.remove("hidden");
+        return;
+      }
+
+      renderDashboard(student);
+
+      document.getElementById("loginView").classList.add("hidden");
+      const dash = document.getElementById("dashboardView");
+      dash.classList.remove("hidden");
+      dash.classList.remove("animate-fade");
+      void dash.offsetWidth;
+      dash.classList.add("animate-fade");
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  </script>
+</body>
+</html>
